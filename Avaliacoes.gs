@@ -126,9 +126,11 @@ function gerarQuestoes_(temas, n, evitar, tipoFixo) {
   return questoes;
 }
 
+const MAX_QUESTOES = 60;
+
 function validarQuestoes_(questoes) {
   if (!Array.isArray(questoes) || !questoes.length) throw new Error('A avaliação precisa ter pelo menos uma questão.');
-  if (questoes.length > 20) throw new Error('Máximo de 20 questões.');
+  if (questoes.length > MAX_QUESTOES) throw new Error('Máximo de ' + MAX_QUESTOES + ' questões.');
   return questoes.map(function (q, i) {
     const n = 'Questão ' + (i + 1) + ': ';
     if (TIPOS_QUESTAO.indexOf(q.tipo) === -1) throw new Error(n + 'tipo inválido.');
@@ -175,13 +177,19 @@ function calcularNiveis_(cfg) {
 // Correção e gravação
 // ============================================================
 
-function corrigir_(questoes, marcadas) {
+/**
+ * Corrige as respostas. parcial = true (quiz online entregue antes do fim): a nota vale só pelas questões
+ * respondidas ("vale o que fez"). Na prova impressa, questão em branco conta como erro.
+ */
+function corrigir_(questoes, marcadas, parcial) {
   const acertos = questoes.map(function (q, i) { return marcadas[i] === q.correta; });
   const pontuacao = acertos.filter(Boolean).length;
+  const respondidas = marcadas.filter(function (m) { return m !== null && m !== undefined; }).length;
+  const total = parcial ? respondidas : questoes.length;
   return {
-    pontuacao: pontuacao, total: questoes.length,
-    percentual: Math.round((pontuacao / questoes.length) * 1000) / 10,
-    detalhe: { marcadas: marcadas, acertos: acertos },
+    pontuacao: pontuacao, total: total,
+    percentual: total ? Math.round((pontuacao / total) * 1000) / 10 : 0,
+    detalhe: { marcadas: marcadas, acertos: acertos, respondidas: respondidas, questoes: questoes.length },
   };
 }
 
@@ -257,13 +265,15 @@ function alunoResponderAvaliacao(id, marcadas) {
   if (q.serie !== serie) throw new Error('Esta avaliação não está disponível para você.');
   if (respostaDoAluno_(q.id, aluno.email)) return { ok: true, repetida: true };
   if (q.status !== 'aberto') throw new Error('Esta avaliação foi encerrada pelo professor.');
-  if (!Array.isArray(marcadas) || marcadas.length !== q.questoes.length) throw new Error('Responda todas as questões.');
+  if (!Array.isArray(marcadas) || marcadas.length !== q.questoes.length) throw new Error('Responda pelo menos uma questão.');
   const normalizadas = marcadas.map(function (m, i) {
     const n = Number(m);
-    return m !== null && m !== '' && n >= 0 && n < q.questoes[i].alternativas.length && n % 1 === 0 ? n : null;
+    return m !== null && m !== undefined && m !== '' && n >= 0 && n < q.questoes[i].alternativas.length && n % 1 === 0 ? n : null;
   });
-  if (normalizadas.some(function (m) { return m === null; })) throw new Error('Responda todas as questões.');
-  gravarResposta_(q, aluno.email, aluno.turma, corrigir_(q.questoes, normalizadas), 'online');
+  // Quem não terminou entrega o que fez: a nota vale pelas questões respondidas.
+  const respondidas = normalizadas.filter(function (m) { return m !== null; }).length;
+  if (!respondidas) throw new Error('Responda pelo menos uma questão.');
+  gravarResposta_(q, aluno.email, aluno.turma, corrigir_(q.questoes, normalizadas, respondidas < normalizadas.length), 'online');
   return { ok: true };
 }
 
@@ -287,7 +297,7 @@ function profGerarQuestoes(dados) {
   exigirProfessor_();
   const ids = (dados.temas || []).map(String);
   const temas = lerTemas_().filter(function (t) { return t.serie === dados.serie && ids.indexOf(t.id) !== -1; });
-  const n = Math.min(Math.max(Number(dados.quantidade) || 10, 1), 20);
+  const n = Math.min(Math.max(Number(dados.quantidade) || 10, 1), MAX_QUESTOES);
   return gerarQuestoes_(temas, n, dados.evitar, dados.tipo);
 }
 
@@ -395,7 +405,8 @@ function profResultadosAvaliacao(id) {
   const porQuestao = q.questoes.map(function (questao, i) {
     return {
       numero: i + 1, tipo: questao.tipo, palavra: questao.palavra, tema: questao.tema,
-      respostas: comDetalhe.length, acertos: comDetalhe.filter(function (r) { return r.detalhe.acertos[i]; }).length,
+      respostas: comDetalhe.filter(function (r) { return !Array.isArray(r.detalhe.marcadas) || r.detalhe.marcadas[i] !== null; }).length,
+      acertos: comDetalhe.filter(function (r) { return r.detalhe.acertos[i]; }).length,
     };
   });
   return { avaliacao: q, turmas: turmas, alunos: alunos, porQuestao: porQuestao };

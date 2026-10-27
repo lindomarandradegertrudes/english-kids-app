@@ -489,6 +489,12 @@
       try {
         const q = await chamar('alunoAbrirAvaliacao', b.dataset.quiz);
         quizAtual = { ...q, marcadas: q.questoes.map(() => null), i: 0 };
+        // Quiz longo: retoma de onde parou se a página recarregar ou a criança sair.
+        const salvo = lerProgressoQuiz(q.id);
+        if (salvo && Array.isArray(salvo.marcadas) && salvo.marcadas.length === q.questoes.length) {
+          quizAtual.marcadas = salvo.marcadas;
+          quizAtual.i = Math.min(Math.max(0, Number(salvo.i) || 0), q.questoes.length - 1);
+        }
         await Fala.iniciar();
         renderPergunta();
         mostrar('quiz');
@@ -501,8 +507,34 @@
 
     const CMD = { ouvir: 'Ouça e toque na figura certa.', ler: 'Leia a palavra e toque na figura certa.', figura: 'Olhe a figura e toque na palavra em inglês.' };
 
+    const chaveQuiz = (id) => 'ek-quiz:' + estado.email + ':' + id;
+    function lerProgressoQuiz(id) { try { return JSON.parse(localStorage.getItem(chaveQuiz(id))); } catch (e) { return null; } }
+    function gravarProgressoQuiz(z) { try { localStorage.setItem(chaveQuiz(z.id), JSON.stringify({ marcadas: z.marcadas, i: z.i })); } catch (e) { /* sem armazenamento */ } }
+    function limparProgressoQuiz(id) { try { localStorage.removeItem(chaveQuiz(id)); } catch (e) { /* sem armazenamento */ } }
+
+    function entregarQuiz(z) {
+      guardarNaFila({ tipo: 'quiz', id: 'q-' + z.id, qid: z.id, marcadas: z.marcadas });
+      limparProgressoQuiz(z.id);
+      quizAtual = null;
+      estado.avaliacoes = estado.avaliacoes.filter((x) => x.id !== z.id);
+      $('quiz').innerHTML = `<div class="resultado"><div style="font-size:4rem">✅</div><div class="frase-final">Great job!</div>
+        <p style="font-weight:700">Obrigado! Suas respostas foram enviadas para o professor.</p>
+        <div class="salvando" id="salvando-quiz">💾 Enviando…</div>
+        <div class="botoes"><button class="botao-grande" data-q-fim>Voltar ao início</button></div></div>`;
+      Som.vitoria();
+      Fala.falar('Great job!');
+      enviarFila((situacao) => {
+        const s = $('salvando-quiz');
+        if (s) s.textContent = situacao === 'ok' ? '✅ Enviado!' : '⏳ Sem conexão agora: vou enviar sozinho mais tarde.';
+      });
+    }
+
     function renderPergunta() {
       const z = quizAtual, q = z.questoes[z.i], ultima = z.i === z.questoes.length - 1;
+      const respondidas = z.marcadas.filter((m) => m != null).length;
+      const progresso = z.questoes.length > 20
+        ? `<div class="sub-kids" style="font-weight:900;min-width:120px">✅ ${respondidas} / ${z.questoes.length}<div class="barrinha" style="height:10px;background:#e9ecef;margin-top:4px"><i style="width:${Math.round((respondidas / z.questoes.length) * 100)}%"></i></div></div>`
+        : `<div class="pontinhos">${z.questoes.map((_, k) => `<i class="${z.marcadas[k] != null ? 'feito' : ''} ${k === z.i ? 'agora' : ''}"></i>`).join('')}</div>`;
       const centro = q.tipo === 'ouvir'
         ? '<div class="centro"><button class="botao-som" data-q-ouvir aria-label="Ouvir">🔊</button><button class="botao-som pequeno" data-q-devagar aria-label="Ouvir devagar">🐢</button></div>'
         : q.tipo === 'ler' ? `<span class="q-palavra">${esc(q.texto)}</span>`
@@ -511,7 +543,7 @@
         <div class="jogo-topo">
           <button class="botao-grande claro" data-q-sair aria-label="Sair">⬅</button>
           <h1>📝 ${esc(z.titulo)}</h1>
-          <div class="pontinhos">${z.questoes.map((_, k) => `<i class="${z.marcadas[k] != null ? 'feito' : ''} ${k === z.i ? 'agora' : ''}"></i>`).join('')}</div>
+          ${progresso}
         </div>
         <p class="jogo-instrucao">${z.i + 1} de ${z.questoes.length} · ${q.figuraTexto ? 'Leia em português e toque na palavra em inglês.' : CMD[q.tipo]}</p>
         <div class="q-centro">${centro}</div>
@@ -521,7 +553,8 @@
         <div class="q-rodape">
           <button class="botao-grande claro" data-q-voltar ${z.i === 0 ? 'style="visibility:hidden"' : ''}>⬅ Anterior</button>
           <button class="botao-grande" data-q-proxima ${z.marcadas[z.i] == null ? 'disabled' : ''}>${ultima ? 'Enviar ✅' : 'Próxima ➡'}</button>
-        </div>`;
+        </div>
+        ${!ultima && respondidas ? `<p style="text-align:center;margin-top:14px"><button class="botao-grande claro" data-q-entregar>📤 Entregar agora (${respondidas} de ${z.questoes.length})</button></p>` : ''}`;
       if (q.tipo === 'ouvir') setTimeout(() => quizAtual === z && Fala.falar(q.audio), 300);
     }
 
@@ -532,33 +565,27 @@
       const z = quizAtual;
       if (!z) return;
       const q = z.questoes[z.i];
-      if (b.dataset.op !== undefined) { z.marcadas[z.i] = Number(b.dataset.op); renderPergunta(); return; }
+      if (b.dataset.op !== undefined) { z.marcadas[z.i] = Number(b.dataset.op); gravarProgressoQuiz(z); renderPergunta(); return; }
       if (b.hasAttribute('data-q-ouvir')) Fala.falar(q.audio);
       if (b.hasAttribute('data-q-devagar')) Fala.falar(q.audio, true);
       if (b.hasAttribute('data-q-voltar')) { z.i--; renderPergunta(); }
       if (b.hasAttribute('data-q-sair')) {
-        if (!confirm('Sair agora? Suas respostas não serão enviadas e você vai precisar começar de novo.')) return;
+        if (!confirm('Sair agora? Suas respostas ficam guardadas neste computador: abra o quiz de novo para continuar.')) return;
         quizAtual = null;
         mostrar('inicio');
       }
       if (b.hasAttribute('data-q-proxima')) {
         if (z.marcadas[z.i] == null) return;
-        if (z.i < z.questoes.length - 1) { z.i++; renderPergunta(); window.scrollTo(0, 0); return; }
+        if (z.i < z.questoes.length - 1) { z.i++; gravarProgressoQuiz(z); renderPergunta(); window.scrollTo(0, 0); return; }
         if (!confirm('Enviar as respostas? Depois de enviar não dá para mudar.')) return;
         b.disabled = true;
-        guardarNaFila({ tipo: 'quiz', id: 'q-' + z.id, qid: z.id, marcadas: z.marcadas });
-        quizAtual = null;
-        estado.avaliacoes = estado.avaliacoes.filter((x) => x.id !== z.id);
-        $('quiz').innerHTML = `<div class="resultado"><div style="font-size:4rem">✅</div><div class="frase-final">Great job!</div>
-          <p style="font-weight:700">Obrigado! Suas respostas foram enviadas para o professor.</p>
-          <div class="salvando" id="salvando-quiz">💾 Enviando…</div>
-          <div class="botoes"><button class="botao-grande" data-q-fim>Voltar ao início</button></div></div>`;
-        Som.vitoria();
-        Fala.falar('Great job!');
-        enviarFila((situacao) => {
-          const s = $('salvando-quiz');
-          if (s) s.textContent = situacao === 'ok' ? '✅ Enviado!' : '⏳ Sem conexão agora: vou enviar sozinho mais tarde.';
-        });
+        entregarQuiz(z);
+      }
+      if (b.hasAttribute('data-q-entregar')) {
+        const n = z.marcadas.filter((m) => m != null).length;
+        if (!confirm(`Você respondeu ${n} de ${z.questoes.length} questões. A nota vale só pelas questões respondidas. Entregar agora?`)) return;
+        b.disabled = true;
+        entregarQuiz(z);
       }
     });
 
@@ -592,7 +619,7 @@
           gravarFila(lerFila().filter((x) => x.id !== item.id));
         } catch (e) {
           // Partida que nunca vai ser aceita (tema ocultado, por exemplo): descarta para não travar a fila.
-          if (/não está disponível|desconhecido|sem identificação|encerrada|Responda todas|da sua turma/i.test(e.message || '')) {
+          if (/não está disponível|desconhecido|sem identificação|encerrada|Responda pelo menos|Responda todas|da sua turma/i.test(e.message || '')) {
             gravarFila(lerFila().filter((x) => x.id !== item.id));
             continue;
           }

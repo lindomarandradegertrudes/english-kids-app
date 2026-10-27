@@ -4,6 +4,21 @@ Faça tudo com a sua **conta institucional** (@edu.joinville.sc.gov.br).
 
 ---
 
+# Quizzes com até 60 questões (atualização)
+
+## A. Atualizar o código
+No editor do Apps Script, apague tudo e cole as novas versões de `Avaliacoes` (.gs) e de `ProfAvaliacoes` e `AlunoCorpo` (.html). Depois publique a nova versão.
+
+## B. O que muda
+- **Até 60 questões por quiz** (antes eram 20). No editor do quiz, em **Quantidade de questões**, digite até 60 e clique em **Montar questões**. Os temas escolhidos precisam ter palavras suficientes: se faltar, o app avisa para escolher mais temas.
+- **Quiz longo na tela da criança:** em vez das bolinhas, aparece o contador (ex.: ✅ 12 / 60) com uma barrinha.
+- **Continua de onde parou:** as respostas ficam guardadas no Chromebook. Se a criança sair ou a página recarregar, ao abrir o quiz de novo ela continua da mesma questão.
+- **Vale o que fez:** depois de responder pelo menos uma questão, aparece o botão **📤 Entregar agora**. Se a aula estiver acabando, peça para as crianças entregarem. A nota vale só pelas questões respondidas (ex.: 20 certas de 30 respondidas = 66,7%). Nos Resultados aparece "20/30".
+- **Prova impressa** continua igual: questão em branco conta como erro.
+- **Atenção:** quem não clicar em Entregar não tem a nota enviada. Antes de encerrar o quiz na aba Avaliações, peça para todos entregarem.
+
+---
+
 # Voz mais confiável e "Aula sem som" (atualização)
 
 ## A. Atualizar o código
