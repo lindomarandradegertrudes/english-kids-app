@@ -311,11 +311,12 @@
     const q = (o) => Object.keys(o).map((k) => k + '=' + encodeURIComponent(o[k])).join('&');
     const comCtx = contexto && !termo.toLowerCase().includes(contexto) ? termo + ' ' + contexto : termo;
     const base = { action: 'query', format: 'json', origin: '*', generator: 'search' };
-    const wiki = (t) => 'https://' + lingua + '.wikipedia.org/w/api.php?' + q({ ...base, gsrnamespace: 0, gsrlimit: 6, gsrsearch: t,
+    const HTTPS = 'https:' + '/' + '/';
+    const wiki = (t) => HTTPS + lingua + '.wikipedia.org/w/api.php?' + q({ ...base, gsrnamespace: 0, gsrlimit: 6, gsrsearch: t,
       prop: 'pageimages|info', piprop: 'thumbnail', pithumbsize: 250, pilicense: 'free', inprop: 'url' });
-    const commons = 'https://commons.wikimedia.org/w/api.php?' + q({ ...base, gsrnamespace: 6, gsrlimit: 16, gsroffset: (pagina - 1) * 16,
+    const commons = HTTPS + 'commons.wikimedia.org/w/api.php?' + q({ ...base, gsrnamespace: 6, gsrlimit: 16, gsroffset: (pagina - 1) * 16,
       gsrsearch: comCtx + ' filetype:bitmap', prop: 'imageinfo', iiprop: 'url|mime|extmetadata', iiurlwidth: 250, iiextmetadatafilter: 'Artist|LicenseShortName' });
-    const openverse = 'https://api.openverse.org/v1/images/?' + q({ q: comCtx, mature: 'false', page_size: 16, page: pagina });
+    const openverse = HTTPS + 'api.openverse.org/v1/images/?' + q({ q: comCtx, mature: 'false', page_size: 16, page: pagina });
     const pegar = (u) => (u ? fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null));
     const primeira = pagina === 1;
     const [w1, w2, ov, cm] = await Promise.all([
