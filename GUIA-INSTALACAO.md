@@ -7,7 +7,7 @@ Faça tudo com a sua **conta institucional** (@edu.joinville.sc.gov.br).
 # Fotos reais no lugar dos emojis (atualização)
 
 ## A. Atualizar o código
-1. No editor do Apps Script, crie dois arquivos novos: **Imagens** (Script, .gs) e **Imagens** (HTML). Cole o conteúdo de `Imagens.gs` e `Imagens.html`.
+1. No editor do Apps Script, crie dois arquivos novos: **Imagens** (Script, .gs) e **Images** (HTML, sem o "n"). Cole o conteúdo de `Imagens.gs` e `Images.html`. O Apps Script não aceita dois arquivos com o mesmo nome.
 2. Apague tudo e cole as novas versões de `Codigo` e `Avaliacoes` (.gs) e de `Aluno`, `AlunoCorpo`, `Professor`, `JogosTela`, `MissaoTela`, `ProfMaterial`, `ProfAvaliacoes` e `ProfTemas` (.html).
 3. No editor, escolha a função **instalar** e clique em **Executar**. Ela cria a aba **Imagens** na planilha. O Google vai pedir uma permissão nova ("conectar a um serviço externo", usada para buscar as fotos): aceite.
 4. Publique a nova versão.
