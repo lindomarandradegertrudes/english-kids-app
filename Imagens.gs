@@ -2,7 +2,7 @@
  * Fotos das palavras (no lugar dos emojis).
  *
  * - Uma foto por palavra em inglês (vale para todos os temas, jogos, missões, quizzes, fichas e telão).
- * - O professor busca fotos gratuitas (Wikipédia e Wikimedia Commons) ou envia uma foto do computador.
+ * - O professor busca fotos gratuitas (Wikipédia, Openverse e Wikimedia Commons) ou envia uma foto do computador.
  *   A criança nunca vê a busca: só a foto escolhida.
  * - A foto fica guardada na aba Imagens, como texto (data URI, cerca de 20 KB). Assim ela abre em qualquer
  *   Chromebook, sem depender de outros sites nem de compartilhar arquivos do Drive.
@@ -78,20 +78,25 @@ function textoSemHtml_(s) {
   return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 }
 
-/** Endereços da busca: fotos principais dos artigos da Wikipédia (mais certeiras) e o Wikimedia Commons. */
-function urlsBuscaImagens_(termo, lingua) {
+/** Endereços da busca: Wikipédia (foto principal dos artigos), Openverse (com filtro de conteúdo adulto) e Wikimedia Commons. */
+function urlsBuscaImagens_(termo, lingua, contexto) {
   const q = function (o) { return Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); };
-  return {
-    wikipedia: 'https://' + (lingua === 'pt' ? 'pt' : 'en') + '.wikipedia.org/w/api.php?' + q({
-      action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: 0, gsrlimit: 8, gsrsearch: termo,
+  const comCtx = contexto && termo.toLowerCase().indexOf(contexto) === -1 ? termo + ' ' + contexto : termo;
+  const wiki = function (t) {
+    return 'https://' + (lingua === 'pt' ? 'pt' : 'en') + '.wikipedia.org/w/api.php?' + q({
+      action: 'query', format: 'json', generator: 'search', gsrnamespace: 0, gsrlimit: 6, gsrsearch: t,
       prop: 'pageimages|info', piprop: 'thumbnail', pithumbsize: 250, pilicense: 'free', inprop: 'url',
-    }),
-    commons: 'https://commons.wikimedia.org/w/api.php?' + q({
-      action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: 6, gsrlimit: 20,
-      gsrsearch: termo + ' filetype:bitmap', prop: 'imageinfo', iiprop: 'url|mime|extmetadata',
-      iiurlwidth: 250, iiextmetadatafilter: 'Artist|LicenseShortName',
-    }),
+    });
   };
+  const urls = [{ tipo: 'wiki', url: wiki(termo) }];
+  if (comCtx !== termo) urls.push({ tipo: 'wiki', url: wiki(comCtx) });
+  if (lingua !== 'pt') urls.push({ tipo: 'openverse', url: 'https://api.openverse.org/v1/images/?' + q({ q: comCtx, mature: 'false', page_size: 16 }) });
+  urls.push({ tipo: 'commons', url: 'https://commons.wikimedia.org/w/api.php?' + q({
+    action: 'query', format: 'json', generator: 'search', gsrnamespace: 6, gsrlimit: 16,
+    gsrsearch: comCtx + ' filetype:bitmap', prop: 'imageinfo', iiprop: 'url|mime|extmetadata',
+    iiurlwidth: 250, iiextmetadatafilter: 'Artist|LicenseShortName',
+  }) });
+  return urls;
 }
 
 function paginasOrdenadas_(json) {
@@ -103,33 +108,46 @@ function paginasOrdenadas_(json) {
  * Busca fotos gratuitas. Normalmente a busca roda no navegador do professor;
  * esta é a reserva, se o navegador não conseguir.
  */
-function profBuscarImagens(termo, lingua) {
+function profBuscarImagens(termo, lingua, contexto) {
   exigirProfessor_();
   termo = String(termo || '').trim().slice(0, 60);
+  contexto = String(contexto || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 20);
   if (!termo) throw new Error('Escreva o que buscar.');
-  const urls = urlsBuscaImagens_(termo, lingua);
+  const urls = urlsBuscaImagens_(termo, lingua, contexto);
   const opc = { muteHttpExceptions: true, headers: { 'Api-User-Agent': 'EnglishKidsApp/1.0 (escola publica; Google Apps Script)' } };
-  const resp = UrlFetchApp.fetchAll([Object.assign({ url: urls.wikipedia }, opc), Object.assign({ url: urls.commons }, opc)]);
-  const ler = function (r) { try { return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; } catch (e) { return null; } };
-  const wp = ler(resp[0]), cm = ler(resp[1]);
-  if (!wp && !cm) throw new Error('A busca de fotos não respondeu agora. Tente de novo em instantes.');
-  const vistas = {};
+  const resp = UrlFetchApp.fetchAll(urls.map(function (u) { return Object.assign({ url: u.url }, opc); }));
   const lista = [];
-  paginasOrdenadas_(wp).forEach(function (p) {
-    if (!p.thumbnail || !p.thumbnail.source) return;
-    lista.push({ thumb: String(p.thumbnail.source), pagina: String(p.fullurl || ''), autor: 'Wikipédia: ' + String(p.title || ''), licenca: 'livre' });
+  let algum = false;
+  resp.forEach(function (r, k) {
+    let j = null;
+    try { j = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; } catch (e) { j = null; }
+    if (!j) return;
+    algum = true;
+    if (urls[k].tipo === 'wiki') {
+      paginasOrdenadas_(j).forEach(function (p) {
+        if (p.thumbnail && p.thumbnail.source) lista.push({ thumb: String(p.thumbnail.source), pagina: String(p.fullurl || ''), autor: 'Wikipédia: ' + String(p.title || ''), licenca: 'livre', origem: 'Wikipédia' });
+      });
+    } else if (urls[k].tipo === 'openverse') {
+      (j.results || []).forEach(function (x) {
+        if (x.thumbnail) lista.push({ thumb: String(x.thumbnail), pagina: String(x.foreign_landing_url || ''), autor: textoSemHtml_(x.creator).slice(0, 80),
+          licenca: ('CC ' + String(x.license || '').toUpperCase() + ' ' + String(x.license_version || '')).trim(), origem: 'Openverse' });
+      });
+    } else {
+      paginasOrdenadas_(j).forEach(function (p) {
+        const ii = (p.imageinfo || [])[0];
+        if (!ii || !ii.thumburl || !/^image\/(jpeg|png|webp)$/.test(String(ii.mime))) return;
+        const meta = ii.extmetadata || {};
+        lista.push({
+          thumb: String(ii.thumburl), pagina: String(ii.descriptionurl || ''),
+          autor: textoSemHtml_(meta.Artist && meta.Artist.value).slice(0, 80),
+          licenca: meta.LicenseShortName ? textoSemHtml_(meta.LicenseShortName.value).slice(0, 40) : '', origem: 'Commons',
+        });
+      });
+    }
   });
-  paginasOrdenadas_(cm).forEach(function (p) {
-    const ii = (p.imageinfo || [])[0];
-    if (!ii || !ii.thumburl || !/^image\/(jpeg|png|webp)$/.test(String(ii.mime))) return;
-    const meta = ii.extmetadata || {};
-    lista.push({
-      thumb: String(ii.thumburl), pagina: String(ii.descriptionurl || ''),
-      autor: textoSemHtml_(meta.Artist && meta.Artist.value).slice(0, 80),
-      licenca: meta.LicenseShortName ? textoSemHtml_(meta.LicenseShortName.value).slice(0, 40) : '',
-    });
-  });
-  return lista.filter(function (x) { if (vistas[x.thumb]) return false; vistas[x.thumb] = true; return true; }).slice(0, 24);
+  if (!algum) throw new Error('A busca de fotos não respondeu agora. Tente de novo em instantes.');
+  const vistas = {};
+  return lista.filter(function (x) { if (vistas[x.thumb]) return false; vistas[x.thumb] = true; return true; }).slice(0, 40);
 }
 
 /** Reserva: baixa uma miniatura do Wikimedia (quando o navegador não conseguiu reduzir a foto) e devolve como data URI (diminui se ficar grande). */
@@ -162,7 +180,7 @@ function profSalvarImagem(en, origem) {
   origem = origem || {};
   let dados, fonte, credito;
   if (origem.url && !origem.dados) {
-    if (!/^https:\/\/upload\.wikimedia\.org\//.test(String(origem.url))) throw new Error('Endereço de foto inválido.');
+    if (!/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org)\//.test(String(origem.url))) throw new Error('Endereço de foto inválido.');
     dados = baixarImagem_(String(origem.url));
     fonte = String(origem.pagina || origem.url).slice(0, 300);
     credito = [textoSemHtml_(origem.autor), textoSemHtml_(origem.licenca)].filter(String).join(' · ').slice(0, 150);

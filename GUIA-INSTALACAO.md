@@ -4,6 +4,19 @@ Faça tudo com a sua **conta institucional** (@edu.joinville.sc.gov.br).
 
 ---
 
+# Busca de fotos mais esperta (atualização)
+
+## A. Atualizar o código
+No editor do Apps Script, apague tudo e cole as novas versões de `Imagens` (.gs) e `ProfTemas` (.html). Depois publique a nova versão.
+
+## B. O que muda
+- **O assunto do tema entra na busca**: no tema Toys, "kite" vira "kite toy" (a pipa, não o pássaro). Ao lado da busca aparece a caixinha **+ "toy"**; desmarque para buscar só a palavra.
+- **Mais um banco de fotos: Openverse**, com filtro de conteúdo adulto, além da Wikipédia e do Wikimedia Commons. Cada foto mostra de onde veio.
+- **➕ Mais fotos** no fim da lista traz a próxima página de resultados.
+- Em vez de até 18, agora vêm de 20 a 40 fotos por palavra.
+
+---
+
 # Fotos reais no lugar dos emojis (atualização)
 
 ## A. Atualizar o código
