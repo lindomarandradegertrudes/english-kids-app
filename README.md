@@ -16,6 +16,7 @@ Roda **gratuitamente** no Google Workspace da escola, com Google Apps Script e G
 | 4 | Equipes de até 5 alunos (níveis misturados) e placar mensal por equipes | ✅ entregue |
 | 5 | Mais jogos: Find it! (caça-palavras), Color it!, Build it! (frases), Spelling Bee e Repeat after me | ✅ entregue |
 | + | Speak! (pronúncia com microfone): retirado, porque o reconhecimento de voz falhava muito com as crianças | ❌ removido |
+| M10 | Avaliações por JSON: modelo pronto para pedir ao chat, colar uma ou várias avaliações (palavras dos temas só em inglês, distratores sorteados do tema) e sorteio por temas | ✅ entregue |
 | M9 | Acompanhamento (uso do app, missão do mês, sem nota, média e habilidade a reforçar por turma; lista de alunos com pendências) e banco de quizzes prontos por tema e por trimestre | ✅ entregue |
 | M8 | Material para aulas sem Chromebook: fichas para imprimir geradas dos temas (ligar, caça-palavras, completar, leia e desenhe, frases, cartelas de bingo) com gabarito, e modo telão (flashcards, Listen & Click da turma, quiz por equipes, bingo) | ✅ entregue |
 | M7 | Planejamento: roteiro sugerido das aulas do mês (série × mês) dividindo planejamento do professor e app, link do Google Docs, registro por turma (data, conteúdo dado, observações) e texto para o diário | ✅ entregue |

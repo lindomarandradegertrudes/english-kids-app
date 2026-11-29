@@ -301,6 +301,146 @@ function profGerarQuestoes(dados) {
   return gerarQuestoes_(temas, n, dados.evitar, dados.tipo);
 }
 
+// ============================================================
+// Montar avaliações a partir de um JSON colado
+// ============================================================
+
+const TIPO_JSON_ = {
+  ouvir: 'ouvir', 'ouça': 'ouvir', ouca: 'ouvir', listen: 'ouvir',
+  ler: 'ler', leia: 'ler', read: 'ler',
+  figura: 'figura', imagem: 'figura', picture: 'figura', image: 'figura',
+};
+
+function serieJson_(s) {
+  const m = String(s || '').match(/[345]/);
+  return m ? m[0] + 'º' : '';
+}
+
+/** "2026-11", 11, "11" ou "novembro" → "aaaa-mm". */
+function mesJson_(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}$/.test(s)) return s;
+  let m = /^\d{1,2}$/.test(s) ? Number(s) : NOMES_MESES.indexOf(s) + 1;
+  if (!(m >= 1 && m <= 12)) throw new Error('Mês inválido: "' + v + '". Use "2026-11", 11 ou "novembro".');
+  return mesAtual_().slice(0, 4) + '-' + ('0' + m).slice(-2);
+}
+
+/** Lê o texto colado (aceita a resposta inteira do chat, com ``` ou comentários em volta). */
+function lerJsonColado_(texto) {
+  const s = String(texto || '').trim();
+  try { return JSON.parse(s); } catch (e) { /* tenta recortar */ }
+  const inicio = s.search(/[\[{]/);
+  const fim = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+  if (inicio === -1 || fim <= inicio) throw new Error('Não encontrei um JSON no texto colado.');
+  try { return JSON.parse(s.slice(inicio, fim + 1)); }
+  catch (e) { throw new Error('O texto colado não é um JSON válido. Confira vírgulas e aspas (peça ao chat: "responda só com o JSON").'); }
+}
+
+/** Palavra do JSON: "shirt", ["shirt","camisa","👕"] ou {en, pt, figura}. pt e figura vêm do tema quando faltam. */
+function palavraJson_(p, dic, preferido, n, serie) {
+  if (Array.isArray(p)) p = { en: p[0], pt: p[1], figura: p[2] };
+  if (typeof p === 'string') p = { en: p };
+  if (!p || !String(p.en || '').trim()) throw new Error(n + 'falta a palavra ("palavra").');
+  const en = String(p.en).trim();
+  if (en.length > 40) throw new Error(n + '"' + en.slice(0, 20) + '…" é longo demais (até 40 letras).');
+  const chave = en.toLowerCase();
+  const doPreferido = preferido && preferido.palavras.filter(function (x) { return String(x.en).toLowerCase() === chave; })[0];
+  const achada = doPreferido ? { p: doPreferido, tema: preferido } : dic[chave];
+  const pt = String(p.pt || (achada && achada.p.pt) || '').trim();
+  const figura = String(p.figura || (achada && achada.p.figura) || '').trim();
+  if (!pt) throw new Error(n + '"' + en + '" não está nos temas do ' + serie + ' ano: informe também "pt" (e "figura").');
+  return { palavra: { en: en, pt: pt, figura: figura }, tema: achada ? achada.tema : null };
+}
+
+function questaoJson_(x, i, dic, temasSerie, serie) {
+  const n = 'Questão ' + (i + 1) + ': ';
+  if (!x || typeof x !== 'object') throw new Error(n + 'formato inválido.');
+  const tipo = TIPO_JSON_[String(x.tipo || '').trim().toLowerCase()];
+  if (!tipo) throw new Error(n + 'o "tipo" deve ser "ouvir", "ler" ou "figura".');
+  const nomeTema = String(x.tema || '').trim().toLowerCase();
+  const temaPedido = nomeTema ? temasSerie.filter(function (t) { return t.titulo.toLowerCase() === nomeTema || t.titulo_pt.toLowerCase() === nomeTema; })[0] : null;
+  const certa = palavraJson_(x.palavra || x.resposta, dic, temaPedido, n, serie);
+  const tema = temaPedido || certa.tema;
+
+  let erradas;
+  const lista = x.erradas || x.distratores;
+  if (Array.isArray(lista) && lista.length) {
+    if (lista.length > 3) throw new Error(n + 'use no máximo 3 "erradas".');
+    erradas = lista.map(function (e) { return palavraJson_(e, dic, tema, n, serie).palavra; });
+  } else {
+    if (!tema) throw new Error(n + '"' + certa.palavra.en + '" não está em nenhum tema: informe as "erradas".');
+    erradas = montarQuestao_(tipo, certa.palavra, tema, []).alternativas.filter(function (a) { return a.en !== certa.palavra.en; });
+    if (!erradas.length) throw new Error(n + 'o tema tem poucas palavras: informe as "erradas".');
+  }
+
+  const vistos = {}, vistosEn = {};
+  [certa.palavra].concat(erradas).forEach(function (a) {
+    const r = rotuloAlternativa_(tipo, a), e = a.en.toLowerCase();
+    if (vistos[r] || vistosEn[e]) throw new Error(n + 'duas alternativas ficariam iguais ("' + (vistos[r] ? r : a.en) + '"). Troque uma das erradas.');
+    vistos[r] = true; vistosEn[e] = true;
+  });
+  const alternativas = embaralhar_([certa.palavra].concat(erradas));
+  return {
+    tipo: tipo, tema: tema ? tema.titulo : String(x.tema || ''), palavra: certa.palavra, alternativas: alternativas,
+    correta: alternativas.map(function (a) { return a.en; }).indexOf(certa.palavra.en), _temaId: tema ? tema.id : '',
+  };
+}
+
+function avaliacaoJson_(d, padrao, todosTemas) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Cada avaliação deve ser um objeto { ... }.');
+  const serie = serieJson_(d.serie || padrao.serie);
+  if (SERIES.indexOf(serie) === -1) throw new Error('Informe a "serie": "3º", "4º" ou "5º".');
+  const tipoTxt = String(d.tipo || padrao.tipo || 'mensal').toLowerCase();
+  const tipo = /diag/.test(tipoTxt) ? 'diagnostico' : 'mensal';
+  const mes = mesJson_(d.mes || padrao.mes) || mesAtual_();
+  const titulo = String(d.titulo || '').trim().slice(0, 100) ||
+    (tipo === 'diagnostico' ? 'Diagnóstico ' + serie + ' ano – ' + mes.slice(0, 4) : 'Quiz de ' + NOMES_MESES[Number(mes.slice(5)) - 1] + ' – ' + serie + ' ano');
+
+  const temasSerie = ordenarTemas_(todosTemas.filter(function (t) { return t.serie === serie; }));
+  const dic = {};
+  temasSerie.forEach(function (t) {
+    t.palavras.forEach(function (p) { const k = String(p.en).toLowerCase(); if (!dic[k]) dic[k] = { p: p, tema: t }; });
+  });
+
+  let questoes;
+  if (Array.isArray(d.questoes) && d.questoes.length) {
+    if (d.questoes.length > MAX_QUESTOES) throw new Error('Máximo de ' + MAX_QUESTOES + ' questões (recebi ' + d.questoes.length + ').');
+    questoes = d.questoes.map(function (x, i) { return questaoJson_(x, i, dic, temasSerie, serie); });
+  } else {
+    // Sem questões: sorteia a partir dos temas informados.
+    const nomes = (Array.isArray(d.temas) ? d.temas : [d.temas]).filter(Boolean).map(function (s) { return String(s).trim().toLowerCase(); });
+    const escolhidos = temasSerie.filter(function (t) { return nomes.indexOf(t.titulo.toLowerCase()) !== -1 || nomes.indexOf(t.titulo_pt.toLowerCase()) !== -1; });
+    if (!escolhidos.length) throw new Error('Informe as "questoes" ou os "temas" (títulos) e a "quantidade" para sortear.');
+    questoes = gerarQuestoes_(escolhidos, Math.min(Math.max(Number(d.quantidade) || 10, 1), MAX_QUESTOES)).map(function (q) {
+      q._temaId = escolhidos.filter(function (t) { return t.titulo === q.tema; })[0].id;
+      return q;
+    });
+  }
+
+  const temas = [];
+  questoes.forEach(function (q) { if (q._temaId && temas.indexOf(q._temaId) === -1) temas.push(q._temaId); delete q._temaId; });
+  return { id: '', tipo: tipo, serie: serie, mes: mes, titulo: titulo, temas: temas, questoes: validarQuestoes_(questoes), respostas: 0 };
+}
+
+/**
+ * Converte o JSON colado em avaliações (não grava: o professor revisa no editor).
+ * Aceita uma avaliação, uma lista ou { "avaliacoes": [...] }. serie/mes/tipo no topo valem para todas.
+ */
+function profLerAvaliacoesJson(texto, serieFiltro) {
+  exigirProfessor_();
+  const dados = lerJsonColado_(texto);
+  const lista = Array.isArray(dados) ? dados : Array.isArray(dados.avaliacoes) ? dados.avaliacoes : Array.isArray(dados.quizzes) ? dados.quizzes : [dados];
+  if (!lista.length) throw new Error('O JSON não tem nenhuma avaliação.');
+  if (lista.length > 12) throw new Error('Cole no máximo 12 avaliações por vez.');
+  const padrao = Array.isArray(dados) ? { serie: serieFiltro } : { serie: dados.serie || serieFiltro, mes: dados.mes, tipo: dados.tipo };
+  const temas = lerTemas_();
+  return lista.map(function (d, i) {
+    try { return avaliacaoJson_(d, padrao, temas); }
+    catch (e) { throw new Error(lista.length > 1 ? 'Avaliação ' + (i + 1) + (d && d.titulo ? ' ("' + d.titulo + '")' : '') + ': ' + e.message : e.message); }
+  });
+}
+
 /** Temas sugeridos para o diagnóstico: 1º e 2º trimestres da série. */
 function temasDoDiagnostico_(serie) {
   return ordenarTemas_(lerTemas_().filter(function (t) { return t.serie === serie && t.trimestre <= 2; }));

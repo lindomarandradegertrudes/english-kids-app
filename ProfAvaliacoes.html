@@ -55,6 +55,8 @@
     <div class="linha">
       <select id="av-filtro-serie"></select>
       <span class="espaco"></span>
+      <button class="btn" id="av-modelo-json">📋 Modelo do JSON</button>
+      <button class="btn" id="av-colar-json">{ } Colar JSON</button>
       <button class="btn" id="av-novo-diag">+ Diagnóstico</button>
       <button class="btn primario" id="av-novo-mensal">+ Quiz mensal</button>
     </div>
@@ -72,6 +74,17 @@
       <div id="av-banco"></div>
     </div>
   </div>
+
+  <dialog id="av-modal-modelo" style="max-width:760px;width:calc(100vw - 32px)">
+    <h2 style="margin-top:0">📋 Modelo do JSON da avaliação</h2>
+    <p class="suave pequeno" style="margin-top:0">Copie o texto abaixo e cole no Claude (ou outro chat), trocando a série, o mês e os temas. Depois cole a resposta em <strong>{ } Colar JSON</strong>.
+      As palavras que já estão nos temas só precisam do inglês: tradução e figura vêm do tema. Sem <code>"erradas"</code>, o app sorteia 3 palavras do mesmo tema.</p>
+    <textarea id="av-modelo-texto" rows="18" readonly style="font-family:monospace;font-size:.78rem"></textarea>
+    <div class="rodape-modal">
+      <button class="btn" type="button" id="av-modelo-fechar">Fechar</button>
+      <button class="btn primario" type="button" id="av-modelo-copiar">Copiar</button>
+    </div>
+  </dialog>
 
   <!-- Editor -->
   <div id="av-editor" class="pilha" hidden>
@@ -211,6 +224,58 @@
     const questoes = await chamar('profGerarQuestoes', { serie, temas: temaIds, quantidade });
     abrirEditorAv({ id: '', tipo: 'mensal', serie, mes, titulo, temas: temaIds, questoes, respostas: 0 });
     avisar('Quiz montado. Revise as questões e clique em Salvar.');
+  }
+
+  // ---------- JSON ----------
+  function modeloJsonAv() {
+    const serie = $('av-filtro-serie').value || '4º';
+    const m = new Date().getMonth() + 1;
+    const doMes = estado.temas.filter((t) => t.serie === serie && (t.mes === m || t.mes === m - 1));
+    const temas = (doMes.length ? doMes : estado.temas.filter((t) => t.serie === serie)).slice(0, 3);
+    const nomes = temas.map((t) => t.titulo).join(', ') || 'Clothes';
+    const p = (temas[0] && temas[0].palavras) || [];
+    const w = (i, d) => (p[i] ? p[i].en : d);
+    const exemplo = {
+      serie, mes: new Date().getFullYear() + '-' + String(m).padStart(2, '0'), tipo: 'mensal',
+      titulo: 'Quiz de ' + ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][m - 1] + ' – ' + serie + ' ano',
+      questoes: [
+        { tipo: 'ouvir', palavra: w(0, 'shirt') },
+        { tipo: 'ler', palavra: w(1, 'pants'), erradas: [w(2, 'dress'), w(3, 'hat'), w(0, 'shirt')] },
+        { tipo: 'figura', palavra: w(2, 'dress') },
+        { tipo: 'ler', palavra: { en: 'scarf', pt: 'cachecol', figura: '🧣' }, erradas: [{ en: 'gloves', pt: 'luvas', figura: '🧤' }, w(1, 'pants')] },
+      ],
+    };
+    return `Monte um quiz de Inglês para o ${serie} ano (crianças de 8 a 11 anos) no formato JSON abaixo.
+Responda só com o JSON, sem comentários.
+
+Regras:
+- "tipo": "ouvir" (a criança ouve a palavra e escolhe a figura), "ler" (lê a palavra e escolhe a figura) ou "figura" (vê a figura e escolhe a palavra em inglês).
+- "palavra": a resposta certa, uma palavra ou expressão curta em inglês.
+- "erradas": 1 a 3 alternativas erradas (opcional: sem ela, o app sorteia do mesmo tema).
+- Palavra fora dos temas do app: escreva { "en": "...", "pt": "...", "figura": "um emoji" }.
+- As alternativas de uma questão precisam ter figuras diferentes.
+- De 10 a 60 questões, misturando os 3 tipos.
+- Use as palavras destes temas: ${nomes}.
+
+${JSON.stringify(exemplo, null, 2)}
+
+Para sortear as questões sozinho, sem listar uma a uma, use:
+{ "serie": "${serie}", "titulo": "Revisão", "temas": [${temas.map((t) => JSON.stringify(t.titulo)).join(', ') || '"Clothes"'}], "quantidade": 15 }
+
+Para várias avaliações de uma vez: { "serie": "${serie}", "avaliacoes": [ {...}, {...} ] }`;
+  }
+
+  async function importarAvaliacoesJson(texto) {
+    const lista = await chamar('profLerAvaliacoesJson', texto, $('av-filtro-serie').value);
+    $('modal-json').close();
+    if (lista.length === 1) {
+      abrirEditorAv(lista[0]);
+      avisar(`${lista[0].questoes.length} questões montadas. Revise (🔄 troca uma questão) e clique em Salvar.`);
+      return;
+    }
+    for (const q of lista) estado.avaliacoes = (await chamar('profSalvarAvaliacao', q)).avaliacoes;
+    renderAvaliacoes();
+    avisar(lista.length + ' avaliações salvas como rascunho. Revise cada uma em Editar antes de liberar.');
   }
 
   // ---------- Editor ----------
@@ -362,6 +427,19 @@
         const ids = estado.temas.filter((t) => t.serie === serie && t.trimestre === tri && t.palavras.length >= 4).map((t) => t.id);
         comBotao(b, () => quizDoBanco(serie, ids, 'Revisão do ' + tri + 'º trimestre – ' + serie + ' ano', ano + '-' + AV_FIM_TRI[tri], 12));
       }
+    });
+    $('av-colar-json').addEventListener('click', () => abrirJson('Montar avaliação com JSON',
+      'Cole o JSON de uma avaliação (ou de várias). Uma avaliação abre no editor para você revisar; várias são salvas como rascunho. Veja o formato em "📋 Modelo do JSON".',
+      importarAvaliacoesJson));
+    $('av-modelo-json').addEventListener('click', () => {
+      $('av-modelo-texto').value = modeloJsonAv();
+      $('av-modal-modelo').showModal();
+    });
+    $('av-modelo-fechar').addEventListener('click', () => $('av-modal-modelo').close());
+    $('av-modelo-copiar').addEventListener('click', async () => {
+      const t = $('av-modelo-texto');
+      try { await navigator.clipboard.writeText(t.value); avisar('Modelo copiado.'); }
+      catch (e) { t.focus(); t.select(); document.execCommand('copy'); avisar('Modelo selecionado: use Ctrl+C se não copiou.'); }
     });
     $('av-novo-diag').addEventListener('click', (ev) => comBotao(ev.target, () => novaAvaliacao('diagnostico')));
     $('av-novo-mensal').addEventListener('click', (ev) => comBotao(ev.target, () => novaAvaliacao('mensal')));

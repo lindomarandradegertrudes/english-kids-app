@@ -4,6 +4,21 @@ Faça tudo com a sua **conta institucional** (@edu.joinville.sc.gov.br).
 
 ---
 
+# Montar avaliações com JSON (atualização)
+
+## A. Atualizar o código
+No editor do Apps Script, apague tudo e cole as novas versões de `Avaliacoes` (.gs) e de `ProfAvaliacoes` (.html). Depois publique a nova versão.
+
+## B. O que muda
+- Na aba **Avaliações** há dois botões novos: **📋 Modelo do JSON** e **{ } Colar JSON**.
+- **📋 Modelo do JSON** mostra um pedido pronto (com regras e exemplo, usando os temas da série escolhida no filtro). Copie e cole no Claude.ai, ou escreva o JSON você mesmo.
+- **{ } Colar JSON**: cole a resposta inteira. Uma avaliação abre no editor para revisar (🔄 troca uma questão) e você clica em **Salvar**. Várias avaliações de uma vez são salvas como **rascunho**.
+- Palavras que já estão nos temas só precisam do inglês: tradução e figura vêm do tema. Sem `"erradas"`, o app sorteia 3 palavras do mesmo tema.
+- Formato: `{ "serie": "4º", "mes": "2026-11", "titulo": "...", "questoes": [ { "tipo": "ouvir", "palavra": "shirt" }, { "tipo": "ler", "palavra": "pants", "erradas": ["dress", "hat"] } ] }`. Os tipos são `ouvir`, `ler` e `figura`, com até 60 questões.
+- Para sortear sem listar as questões: `{ "serie": "4º", "temas": ["Clothes", "Food"], "quantidade": 15 }`.
+
+---
+
 # Quizzes com até 60 questões (atualização)
 
 ## A. Atualizar o código
