@@ -26,6 +26,7 @@ const CABECALHOS = {
   Boletins: ['id', 'ano', 'trimestre', 'email', 'turma', 'nota_manual', 'parecer', 'atualizado_em'],
   MissoesCriadas: ['id', 'serie', 'mes', 'tema', 'json', 'criado_em'],
   Projetos: ['id', 'serie', 'mes', 'titulo', 'instrucoes', 'tema_id', 'criterios_json', 'vale_nota', 'status', 'criado_em'],
+  Imagens: ['id', 'palavra', 'dados', 'fonte', 'credito', 'atualizado_em'],
   Entregas: ['id', 'projeto_id', 'email', 'turma', 'arquivo_id', 'autoavaliacao', 'enviado_em', 'faces_json', 'recado', 'nota', 'avaliado_em'],
 };
 
@@ -295,6 +296,7 @@ function alunoObterEstado() {
     rotina: aluno ? rotinaSegura_(email, temas, progresso, aluno) : null,
     projetos: aluno ? projetosSeguros_(email, serie) : [],
     teste: !!(aluno && String(aluno.teste) === 'SIM'),
+    imagens: aluno ? indiceSeguro_() : {},
   };
 }
 
@@ -369,6 +371,7 @@ function profResumo() {
     totalAlunos: alunos.length,
     maxPorTurma: MAX_ALUNOS_TURMA,
     link: ScriptApp.getService().getUrl(),
+    imagens: indiceSeguro_(),
     temChaveApi: !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY'),
     config: {
       dominio: String(cfg.dominio || ''),

@@ -200,7 +200,7 @@
         arrastar: n >= 3,
         montar: tema.palavras.filter(soletravel).length >= 3,
         cacar: tema.palavras.filter((p) => cacavel(p, 10)).length >= 4,
-        colorir: tema.palavras.filter((p) => p.figura).length >= 4 && !ehTemaDeCores(tema),
+        colorir: tema.palavras.filter((p) => Imagens.tem(p)).length >= 4 && !ehTemaDeCores(tema),
         frases: frasesBoas(tema).length >= 3,
         abelha: tema.palavras.filter(soletravel).length >= 3,
         repetir: n >= 3,
@@ -221,10 +221,13 @@
     }
 
     function figura(p, classe) {
-      return p.figura
-        ? `<div class="${classe}">${esc(p.figura)}</div>`
+      return Imagens.tem(p)
+        ? `<div class="${classe}">${Imagens.html(p)}</div>`
         : `<div class="${classe} texto">${esc(p.pt)}</div>`;
     }
+
+    /** Foto da palavra, ou a palavra em português (sem foto). */
+    function fotoOuPt(p) { return Imagens.tem(p) ? Imagens.html(p) : esc(p.pt); }
 
     function festa(emojis) {
       const div = document.createElement('div');
@@ -344,7 +347,7 @@
         await new Promise((proxima) => {
           const caixa = el.querySelector('#opcoes');
           caixa.innerHTML = opcoes.map((p, k) =>
-            `<button class="opcao-fig ${p.figura ? '' : 'texto'}" data-k="${k}">${esc(p.figura || p.pt)}</button>`).join('');
+            `<button class="opcao-fig ${Imagens.tem(p) ? '' : 'texto'}" data-k="${k}">${fotoOuPt(p)}</button>`).join('');
           let errosRodada = 0;
           caixa.onclick = async (ev) => {
             const b = ev.target.closest('[data-k]');
@@ -387,7 +390,7 @@
           const p = pares[c.par];
           const frente = c.tipo === 'en'
             ? `<div class="face frente palavra-txt">${esc(p.en)}</div>`
-            : p.figura ? `<div class="face frente">${esc(p.figura)}</div>` : `<div class="face frente pt-txt">${esc(p.pt)}</div>`;
+            : Imagens.tem(p) ? `<div class="face frente">${Imagens.html(p)}</div>` : `<div class="face frente pt-txt">${esc(p.pt)}</div>`;
           return `<button class="carta" data-k="${k}" aria-label="Carta ${k + 1}"><div class="dentro"><div class="face costas">❓</div>${frente}</div></button>`;
         }).join('')}</div>`;
       ligarSair();
@@ -650,7 +653,7 @@
       const escolhidas = escolher(candidatas, partida.dominio, Math.min(n === 8 ? 5 : 6, candidatas.length));
       const grade = montarGrade(escolhidas, n) || montarGrade(escolhidas.slice(0, 4), n);
       el.innerHTML = cabecalho('Find it!', 'Ache as palavras: toque na primeira letra e depois na última.', grade.colocadas.length) + `
-        <div class="caca-lista" id="caca-lista">${grade.colocadas.map((x, i) => `<span data-i="${i}" title="Ouvir"><span class="fg">${esc(x.p.figura || '🔤')}</span>${esc(x.p.en)}</span>`).join('')}</div>
+        <div class="caca-lista" id="caca-lista">${grade.colocadas.map((x, i) => `<span data-i="${i}" title="Ouvir"><span class="fg">${Imagens.tem(x.p) ? Imagens.html(x.p) : '🔤'}</span>${esc(x.p.en)}</span>`).join('')}</div>
         <div class="caca" id="caca" style="grid-template-columns:repeat(${n}, minmax(0, 1fr))">${grade.letras.map((l, k) => `<button data-k="${k}">${l}</button>`).join('')}</div>`;
       ligarSair();
       let inicio = null, erros = 0, achadas = 0;
@@ -709,7 +712,7 @@
 
     async function jogoColorir() {
       const { tema, el } = partida;
-      const comFigura = tema.palavras.filter((p) => p.figura);
+      const comFigura = tema.palavras.filter((p) => Imagens.tem(p));
       const rodadas = Math.min(6, Math.max(4, comFigura.length));
       el.innerHTML = cabecalho('Color it!', 'Ouça o comando, escolha a cor e toque na figura.', rodadas) + `
         <div class="centro"><button class="botao-som" data-ouvir aria-label="Ouvir de novo">🔊</button>
@@ -743,7 +746,7 @@
         let erros = 0;
         await new Promise((proxima) => {
           const caixa = el.querySelector('#quadros');
-          caixa.innerHTML = quatro.map((p, k) => `<button class="quadro" data-k="${k}">${esc(p.figura)}</button>`).join('');
+          caixa.innerHTML = quatro.map((p, k) => `<button class="quadro" data-k="${k}">${Imagens.html(p)}</button>`).join('');
           caixa.onclick = async (ev) => {
             const b = ev.target.closest('[data-k]');
             if (!b || caixa.dataset.travado) return;
@@ -881,7 +884,7 @@
           marcar();
           caixa.querySelector('[data-ouvir]').onclick = () => Fala.falar(p.en);
           caixa.querySelector('[data-devagar]').onclick = () => Fala.falar(p.en, true);
-          caixa.querySelector('[data-dica]').onclick = () => { caixa.querySelector('#dica-fig').innerHTML = esc(p.figura || p.pt); };
+          caixa.querySelector('[data-dica]').onclick = () => { caixa.querySelector('#dica-fig').innerHTML = fotoOuPt(p); };
           const apertar = async (letra) => {
             if (terminou) return;
             const certa = chars[Number(casas[pos].dataset.k)];
@@ -900,7 +903,7 @@
                 if (!erros) { r.a = 1; acertos++; }
                 r.c = 1;
                 marcarPonto(i, erros ? 'meio' : 'feito');
-                caixa.querySelector('#dica-fig').innerHTML = esc(p.figura || p.pt);
+                caixa.querySelector('#dica-fig').innerHTML = fotoOuPt(p);
                 await espera(500);
                 await Fala.falar(p.en);
                 await espera(500);

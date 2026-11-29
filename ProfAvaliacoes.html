@@ -167,11 +167,14 @@
 
   /** Comando da questão. Na questão "figura" de uma palavra sem emoji, a criança lê o português. */
   function comandoQ(x) {
-    return x.tipo === 'figura' && !x.palavra.figura ? 'Leia em português e marque a palavra em inglês.' : TIPOS_QUESTAO[x.tipo].cmd;
+    return x.tipo === 'figura' && !Imagens.tem(x.palavra) ? 'Leia em português e marque a palavra em inglês.' : TIPOS_QUESTAO[x.tipo].cmd;
   }
 
-  function rotuloAlt(tipo, a) { return tipo === 'figura' ? a.en : a.figura || a.pt; }
-  function altEhTexto(tipo, a) { return tipo === 'figura' || !a.figura; }
+  /** Chave que diferencia as alternativas (a mesma foto ou o mesmo texto não podem repetir). */
+  function rotuloAlt(tipo, a) { return tipo === 'figura' ? a.en : Imagens.id(a) || a.pt; }
+  function altEhTexto(tipo, a) { return tipo === 'figura' || !Imagens.tem(a); }
+  function altHtml(tipo, a) { return tipo === 'figura' ? esc(a.en) : Imagens.tem(a) ? Imagens.html(a) : esc(a.pt); }
+  function figQ(p) { return Imagens.tem(p) ? Imagens.html(p) : esc(p.pt); }
 
   // ---------- Lista ----------
   function renderAvaliacoes() {
@@ -318,7 +321,7 @@ Para várias avaliações de uma vez: { "serie": "${serie}", "avaliacoes": [ {..
       const enunciado = q.tipo === 'ouvir'
         ? `${T.cmd} <button class="btn mini" data-ouvir-q="${i}">🔊 ${esc(q.palavra.en)}</button>`
         : q.tipo === 'ler' ? `${T.cmd} <strong style="font-size:1.4rem">${esc(q.palavra.en)}</strong>`
-        : `${comandoQ(q)} <span class="grande">${esc(q.palavra.figura || q.palavra.pt)}</span>`;
+        : `${comandoQ(q)} <span class="grande">${figQ(q.palavra)}</span>`;
       return `<div class="questao-k" data-q="${i}">
         <div class="topo-q"><strong>${i + 1}.</strong>
           <select data-tipo="${i}" style="width:auto" ${bloqueado ? 'disabled' : ''}>${Object.keys(TIPOS_QUESTAO).map((k) =>
@@ -329,7 +332,7 @@ Para várias avaliações de uma vez: { "serie": "${serie}", "avaliacoes": [ {..
         <div class="enunciado-k">${enunciado}</div>
         <div class="alts-k">${q.alternativas.map((a, j) => `
           <div class="alt-k ${j === q.correta ? 'certa' : ''}"><div class="l">${LETRAS_AV[j]}${j === q.correta ? ' ✓' : ''}</div>
-            <div class="v ${altEhTexto(q.tipo, a) ? 'txt' : ''}">${esc(rotuloAlt(q.tipo, a))}</div></div>`).join('')}</div>
+            <div class="v ${altEhTexto(q.tipo, a) ? 'txt' : ''}">${altHtml(q.tipo, a)}</div></div>`).join('')}</div>
       </div>`;
     }).join('') : '<div class="cartao vazio">Escolha os temas e clique em "🎲 Montar questões".</div>';
   }
@@ -375,7 +378,7 @@ Para várias avaliações de uma vez: { "serie": "${serie}", "avaliacoes": [ {..
       const pct = q.respostas ? Math.round((q.acertos / q.respostas) * 100) : null;
       return `<div class="barra-q"><strong>${q.numero}</strong>
         <span class="suave pequeno">${TIPOS_QUESTAO[q.tipo].icone} ${TIPOS_QUESTAO[q.tipo].nome}</span>
-        <span>${esc(q.palavra.figura)} <strong>${esc(q.palavra.en)}</strong> <span class="suave pequeno">${esc(q.tema)}</span></span>
+        <span>${Imagens.tem(q.palavra) ? Imagens.html(q.palavra) : ''} <strong>${esc(q.palavra.en)}</strong> <span class="suave pequeno">${esc(q.tema)}</span></span>
         <div class="barra"><i style="width:${pct || 0}%;${pct !== null && pct < 50 ? 'background:var(--perigo)' : ''}"></i></div>
         <span class="suave">${pct === null ? '—' : pct + '%'}</span></div>`;
     }).join('') + '<p class="suave pequeno">Considera as respostas online e as impressas lançadas com letras.</p>';
@@ -399,15 +402,15 @@ Para várias avaliações de uma vez: { "serie": "${serie}", "avaliacoes": [ {..
         ${q.questoes.map((x, i) => {
           const destaque = x.tipo === 'ouvir' ? '<div class="destaque">👂 🔊</div>'
             : x.tipo === 'ler' ? `<div class="destaque">${esc(x.palavra.en)}</div>`
-            : `<div class="destaque ${x.palavra.figura ? 'fig' : ''}">${esc(x.palavra.figura || x.palavra.pt)}</div>`;
+            : `<div class="destaque ${Imagens.tem(x.palavra) ? 'fig' : ''}">${figQ(x.palavra)}</div>`;
           return `<div class="q"><div class="cmd">${i + 1}. ${x.tipo === 'ouvir' ? 'Ouça a palavra que o professor vai falar e marque a figura.' : comandoQ(x)}</div>${destaque}
             <div class="ops">${x.alternativas.map((a, j) => `<div class="op"><div class="let">( ) ${LETRAS_AV[j]}</div>
-              <div class="v ${altEhTexto(x.tipo, a) ? 'txt' : ''}">${esc(rotuloAlt(x.tipo, a))}</div></div>`).join('')}</div></div>`;
+              <div class="v ${altEhTexto(x.tipo, a) ? 'txt' : ''}">${altHtml(x.tipo, a)}</div></div>`).join('')}</div></div>`;
         }).join('')}`;
     }
     $('impressao').innerHTML = html;
     document.body.classList.add('imprimindo');
-    setTimeout(() => { window.print(); document.body.classList.remove('imprimindo'); }, 80);
+    Imagens.garantir($('impressao')).then(() => setTimeout(() => { window.print(); document.body.classList.remove('imprimindo'); }, 80));
   }
 
   function configurarAvaliacoes() {

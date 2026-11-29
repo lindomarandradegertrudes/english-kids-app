@@ -118,6 +118,9 @@
       estado = e;
       Fala.velocidade = e.velocidadeVoz;
       Fala.definirSilencioso(e.semSom === true);
+      Imagens.definir(e.imagens);
+      const mesHoje = new Date().getMonth() + 1;
+      Imagens.adiantar((e.temas || []).filter((t) => t.mes === mesHoje || t.mes === mesHoje - 1).reduce((l, t) => l.concat(t.palavras || []), []));
       if (!e.aluno) { renderCadastro(); return; }
       $('meu-avatar').textContent = e.aluno.avatar;
       Narrativa.preparar();
@@ -210,8 +213,8 @@
 
     // ---------- Temas ----------
     function figuraHtml(p, classe) {
-      return p.figura
-        ? `<div class="${classe}">${esc(p.figura)}</div>`
+      return Imagens.tem(p)
+        ? `<div class="${classe}">${Imagens.html(p)}</div>`
         : `<div class="${classe} texto">${esc(p.pt)}</div>`;
     }
 
@@ -538,7 +541,7 @@
       const centro = q.tipo === 'ouvir'
         ? '<div class="centro"><button class="botao-som" data-q-ouvir aria-label="Ouvir">🔊</button><button class="botao-som pequeno" data-q-devagar aria-label="Ouvir devagar">🐢</button></div>'
         : q.tipo === 'ler' ? `<span class="q-palavra">${esc(q.texto)}</span>`
-        : `<div class="q-figura ${q.figuraTexto ? 'texto' : ''}">${esc(q.figura)}</div>`;
+        : `<div class="q-figura ${q.figuraTexto ? 'texto' : ''}">${q.img ? Imagens.tag(q.img) : esc(q.figura)}</div>`;
       $('quiz').innerHTML = `
         <div class="jogo-topo">
           <button class="botao-grande claro" data-q-sair aria-label="Sair">⬅</button>
@@ -549,7 +552,7 @@
         <div class="q-centro">${centro}</div>
         <div class="q-opcoes">${q.alternativas.map((a, j) => `
           <button class="q-opcao ${a.texto ? 'texto' : ''} ${z.marcadas[z.i] === j ? 'marcada' : ''}" data-op="${j}">
-            <span class="letra-op">${'ABCD'[j]}</span>${esc(a.rotulo)}</button>`).join('')}</div>
+            <span class="letra-op">${'ABCD'[j]}</span>${a.img ? Imagens.tag(a.img) : esc(a.rotulo)}</button>`).join('')}</div>
         <div class="q-rodape">
           <button class="botao-grande claro" data-q-voltar ${z.i === 0 ? 'style="visibility:hidden"' : ''}>⬅ Anterior</button>
           <button class="botao-grande" data-q-proxima ${z.marcadas[z.i] == null ? 'disabled' : ''}>${ultima ? 'Enviar ✅' : 'Próxima ➡'}</button>

@@ -240,17 +240,23 @@ function alunoAbrirAvaliacao(id) {
   const q = buscarQuestionario_(id);
   if (q.status !== 'aberto' || q.serie !== serie) throw new Error('Esta avaliação não está disponível para você.');
   if (respostaDoAluno_(id, aluno.email)) throw new Error('Você já respondeu esta avaliação. 🎉');
+  // Fotos das palavras: vai só o id da foto (não revela a palavra). Sem foto, mostra o português.
+  const fotos = indiceSeguro_();
   return {
     id: q.id, titulo: q.titulo, tipo: q.tipo,
     questoes: q.questoes.map(function (x) {
+      const fotoQ = x.tipo === 'figura' ? idDaFoto_(fotos, x.palavra) : '';
       return {
         tipo: x.tipo,
         audio: x.tipo === 'ouvir' ? x.palavra.en : '',
         texto: x.tipo === 'ler' ? x.palavra.en : '',
-        figura: x.tipo === 'figura' ? (x.palavra.figura || x.palavra.pt) : '',
-        figuraTexto: x.tipo === 'figura' && !x.palavra.figura,
+        figura: x.tipo === 'figura' && !fotoQ ? x.palavra.pt : '',
+        img: fotoQ,
+        figuraTexto: x.tipo === 'figura' && !fotoQ,
         alternativas: x.alternativas.map(function (a) {
-          return x.tipo === 'figura' ? { rotulo: a.en, texto: true } : { rotulo: a.figura || a.pt, texto: !a.figura };
+          if (x.tipo === 'figura') return { rotulo: a.en, texto: true, img: '' };
+          const foto = idDaFoto_(fotos, a);
+          return foto ? { rotulo: '', texto: false, img: foto } : { rotulo: a.pt, texto: true, img: '' };
         }),
       };
     }),

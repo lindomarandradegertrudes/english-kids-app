@@ -1,0 +1,117 @@
+<style>
+  img.ek-foto { width: 1.7em; height: 1.7em; object-fit: contain; vertical-align: middle; border-radius: .18em; background: #fff; }
+  img.ek-foto:not([src]) { background: #f1f3f5; }
+  .ek-pt { font-size: max(.9rem, .32em); font-weight: 900; line-height: 1.15; color: #5f3dc4; overflow-wrap: anywhere; }
+</style>
+<script>
+  /**
+   * Fotos das palavras.
+   * Imagens.html(p) devolve a foto da palavra (ou a palavra em português, se ela não tiver foto).
+   * As fotos chegam depois: a tag <img data-img> é preenchida sozinha quando aparece na tela,
+   * e o navegador guarda cada foto para não baixar de novo.
+   */
+  const Imagens = {
+    indice: {},
+    dados: {},
+    pedidos: {},
+    fila: [],
+    timer: null,
+    ocupado: false,
+
+    definir(indice) { this.indice = indice || {}; this.preencher(); },
+
+    id(p) {
+      const en = typeof p === 'string' ? p : p && p.en;
+      const id = en ? this.indice[String(en).toLowerCase().trim()] : '';
+      return id && /^I[0-9a-f]+$/.test(id) ? id : '';
+    },
+    tem(p) { return !!this.id(p); },
+
+    escapar(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
+    tag(id, classe) { return '<img class="ek-foto ' + (classe || '') + '" data-img="' + id + '" alt="" draggable="false">'; },
+
+    /** A foto da palavra; sem foto, a palavra em português. */
+    html(p, classe) {
+      const id = this.id(p);
+      return id ? this.tag(id, classe) : '<span class="ek-pt">' + this.escapar(p.pt || p.en) + '</span>';
+    },
+
+    lerLocal(id) { try { return localStorage.getItem('ek-img:' + id); } catch (e) { return null; } },
+    gravarLocal(id, d) {
+      try { localStorage.setItem('ek-img:' + id, d); }
+      catch (e) {
+        try {
+          const velhas = [];
+          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('ek-img:') === 0) velhas.push(k); }
+          velhas.slice(0, Math.ceil(velhas.length / 2)).forEach((k) => localStorage.removeItem(k));
+          localStorage.setItem('ek-img:' + id, d);
+        } catch (e2) { /* sem espaço: fica só na memória */ }
+      }
+    },
+
+    /** Preenche as fotos que já estão na tela (e pede ao servidor as que faltam). */
+    preencher(raiz) {
+      (raiz || document).querySelectorAll('img[data-img]:not([src])').forEach((img) => {
+        const id = img.dataset.img;
+        let d = this.dados[id];
+        if (!d) { d = this.lerLocal(id); if (d) this.dados[id] = d; }
+        if (d) img.src = d; else this.pedir(id);
+      });
+    },
+
+    /** Baixa antes as fotos de uma lista de palavras (ex.: os temas da criança). */
+    adiantar(palavras) {
+      (palavras || []).forEach((p) => {
+        const id = this.id(p);
+        if (id && !this.dados[id]) { const d = this.lerLocal(id); if (d) this.dados[id] = d; else this.pedir(id); }
+      });
+    },
+
+    pedir(id) {
+      if (this.pedidos[id]) return;
+      this.pedidos[id] = 1;
+      this.fila.push(id);
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.buscar(), 40);
+    },
+
+    buscar() {
+      if (this.ocupado || !this.fila.length || typeof google === 'undefined') return;
+      this.ocupado = true;
+      const ids = this.fila.splice(0, 30);
+      const fim = (mapa) => {
+        Object.keys(mapa || {}).forEach((id) => { this.dados[id] = mapa[id]; this.gravarLocal(id, mapa[id]); });
+        this.ocupado = false;
+        this.preencher();
+        if (this.fila.length) this.buscar();
+      };
+      google.script.run.withSuccessHandler(fim).withFailureHandler(() => {
+        ids.forEach((id) => { this.pedidos[id] = 2; });
+        fim({});
+      }).imagensPorId(ids);
+    },
+
+    /** Espera as fotos de um trecho da página (para imprimir). */
+    async garantir(raiz, limiteMs) {
+      const ate = Date.now() + (limiteMs || 10000);
+      this.preencher(raiz);
+      while (Date.now() < ate) {
+        const faltam = [...(raiz || document).querySelectorAll('img[data-img]')].filter((img) => !img.src && this.pedidos[img.dataset.img] !== 2);
+        if (!faltam.length) break;
+        await new Promise((ok) => setTimeout(ok, 150));
+      }
+      await Promise.all([...(raiz || document).querySelectorAll('img[data-img][src]')].map((img) => (img.decode ? img.decode().catch(() => null) : null)));
+    },
+  };
+
+  (function observarFotos() {
+    let agendado = false;
+    const obs = new MutationObserver(() => {
+      if (agendado) return;
+      agendado = true;
+      requestAnimationFrame(() => { agendado = false; Imagens.preencher(); });
+    });
+    const ligar = () => obs.observe(document.body, { childList: true, subtree: true });
+    if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
+  })();
+</script>

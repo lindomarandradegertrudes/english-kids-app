@@ -4,6 +4,30 @@ Faça tudo com a sua **conta institucional** (@edu.joinville.sc.gov.br).
 
 ---
 
+# Fotos reais no lugar dos emojis (atualização)
+
+## A. Atualizar o código
+1. No editor do Apps Script, crie dois arquivos novos: **Imagens** (Script, .gs) e **Imagens** (HTML). Cole o conteúdo de `Imagens.gs` e `Imagens.html`.
+2. Apague tudo e cole as novas versões de `Codigo` e `Avaliacoes` (.gs) e de `Aluno`, `AlunoCorpo`, `Professor`, `JogosTela`, `MissaoTela`, `ProfMaterial`, `ProfAvaliacoes` e `ProfTemas` (.html).
+3. No editor, escolha a função **instalar** e clique em **Executar**. Ela cria a aba **Imagens** na planilha. O Google vai pedir uma permissão nova ("conectar a um serviço externo", usada para buscar as fotos): aceite.
+4. Publique a nova versão.
+
+## B. O que muda
+- **Fotos no lugar dos emojis** em jogos, missões, quizzes, provas e fichas impressas, e no telão.
+- **Palavra sem foto aparece em português.** Logo depois de instalar, todas as palavras ainda estão sem foto: escolha as fotos dos temas do mês primeiro.
+- **Como escolher:** na aba **Temas**, clique em **📷 0/12** na linha do tema (ou em **📷 Fotos** para a série inteira, ou em **📷 Fotos das palavras** dentro do editor).
+  - **🔍 Buscar foto**: aparecem primeiro as fotos principais dos artigos da Wikipédia, que costumam mostrar bem a palavra, e depois as do Wikimedia Commons. Clique na foto certa e ela é salva.
+  - Dá para mudar o termo da busca (ex.: "red apple fruit") ou buscar pela palavra em português.
+  - **⬆ Enviar do computador**: use uma foto sua; o app diminui o tamanho sozinho.
+  - **✕ Tirar foto**: a palavra volta a aparecer em português.
+- **Só você vê a busca.** A criança vê apenas a foto que você escolheu.
+- **Uma foto por palavra:** a foto de "shirt" vale em todos os temas e séries em que a palavra aparece, inclusive nos quizzes já criados.
+- As fotos ficam guardadas na aba **Imagens** da planilha (não mexa nela à mão). Cada Chromebook baixa a foto uma vez e guarda.
+- **Color it!** só aparece nos temas com pelo menos 4 palavras com foto.
+- O **emoji** do tema continua só como ícone nas listas.
+
+---
+
 # Montar avaliações com JSON (atualização)
 
 ## A. Atualizar o código

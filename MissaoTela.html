@@ -103,7 +103,7 @@
     }
     function palavra(en) { return (atual.palavras || []).find((p) => p.en.toLowerCase() === String(en).toLowerCase()) || { en: en, pt: '', figura: '' }; }
     function legenda(p) { return '<span class="leg">' + esc(p.en) + (d === 1 && p.pt ? '<small>' + esc(p.pt) + '</small>' : '') + '</span>'; }
-    function figura(p) { return p.figura ? '<span class="fig">' + esc(p.figura) + '</span>' : '<span class="fig txt">' + esc(p.pt) + '</span>'; }
+    function figura(p) { return Imagens.tem(p) ? '<span class="fig">' + Imagens.html(p) + '</span>' : '<span class="fig txt">' + esc(p.pt) + '</span>'; }
 
     function cabecalho(titulo, i, total) {
       const r = est.resultados;
@@ -152,7 +152,7 @@
       let ganho = 0;
       for (let r = 0; r < lista.length; r++) {
         const alvo = palavras.find((p) => p.en === lista[r]) || { en: lista[r], pt: '', figura: '' };
-        const outras = misturar(palavras.filter((p) => p.en !== alvo.en && (p.figura || p.pt) !== (alvo.figura || alvo.pt))).slice(0, d);
+        const outras = misturar(palavras.filter((p) => p.en !== alvo.en && (Imagens.id(p) || p.pt) !== (Imagens.id(alvo) || alvo.pt))).slice(0, d);
         const ops = misturar([alvo].concat(outras));
         ganho += await new Promise((pronto) => {
           el.innerHTML = cabecalho(titulo, passo, total) + '<section class="mx-cena">' +
@@ -244,7 +244,7 @@
       return new Promise((pronto) => {
         el.innerHTML = cabecalho(titulo, passo, total) + '<section class="mx-cena">' +
           '<div class="mx-tit"><h2>🔤 Spell it!</h2></div><p class="mx-cmd">Spell the word. · Toque nas letras na ordem certa.</p>' +
-          '<div class="mx-linha"><span style="font-size:4rem" aria-hidden="true">' + esc(cfg.figura || '🔤') + '</span>' +
+          '<div class="mx-linha"><span style="font-size:4rem" aria-hidden="true">' + (Imagens.tem(cfg.en) ? Imagens.html(cfg.en) : '🔤') + '</span>' +
           '<button class="mx-bt claro mx-som peq" type="button" data-mx-ouvir aria-label="Ouvir">🔊</button><button class="mx-bt claro mx-som peq" type="button" data-mx-devagar aria-label="Ouvir devagar">🐢</button></div>' +
           (d === 1 && cfg.pt ? '<p class="mx-explica" style="text-align:center">' + esc(cfg.pt) + '</p>' : '') +
           '<div class="mx-casas">' + chars.map((c) => /[a-z]/i.test(c)

@@ -166,8 +166,9 @@
   }
   function mtTema() { return mt.temas.find((t) => t.id === $('mt-tema').value); }
   function mtFig(p, classe) {
-    return p.figura ? `<div class="${classe}">${esc(p.figura)}</div>` : `<div class="${classe} txt">${esc(p.pt)}</div>`;
+    return Imagens.tem(p) ? `<div class="${classe}">${Imagens.html(p)}</div>` : `<div class="${classe} txt">${esc(p.pt)}</div>`;
   }
+  function mtFotoOuPt(p) { return Imagens.tem(p) ? Imagens.html(p) : esc(p.pt); }
   const soLetras = (en) => en.replace(/[^a-z]/gi, '');
 
   async function mtCarregarTemas() {
@@ -205,7 +206,7 @@
           for (let i = 0; i < meio; i++) h += linha(ws[i], i) + '<span></span>' + (ws[i + meio] ? linha(ws[i + meio], i + meio) : '<span></span><span></span><span></span><span></span><span></span>');
           return `<div class="fx-lig duas">${h}</div>`;
         },
-        gab: `${ws.map((w) => `${esc(w.figura || w.pt)} → <b>${esc(w.en)}</b>`).join(' · ')}` });
+        gab: `${ws.map((w) => `${mtFotoOuPt(w)} → <b>${esc(w.en)}</b>`).join(' · ')}` });
     }
 
     if (tipos.includes('completar')) {
@@ -221,7 +222,7 @@
       const banco = mtMisturar(ws, rnd).map((w) => esc(w.en)).join(' · ');
       lista.push({ id: 'completar', meia: true, en: 'Complete the words.', pt: 'Complete as letras que faltam.',
         html: (inteira) => `<div class="fx-banco">${banco}</div><div class="fx-cards" style="grid-template-columns:repeat(${inteira ? 5 : 2}, minmax(0, 1fr))">${ws.map((w, i) => `<div class="fx-card">${mtFig(w, 'fx-e')}<div class="w">${lacunas[i]}</div></div>`).join('')}</div>`,
-        gab: `${ws.map((w) => `${esc(w.figura || w.pt)} <b>${esc(w.en)}</b>`).join(' · ')}` });
+        gab: `${ws.map((w) => `${mtFotoOuPt(w)} <b>${esc(w.en)}</b>`).join(' · ')}` });
     }
 
     if (tipos.includes('caca')) {
@@ -231,7 +232,7 @@
       const usados = ws.filter((w) => g.colocadas.includes(soLetras(w.en).toUpperCase()));
       const tabela = (marcar) => `<table class="fx-grade">${g.grade.map((l, i) => `<tr>${l.map((c, j) => `<td class="${marcar && g.marcas[i][j] ? 'ok' : ''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
       lista.push({ id: 'caca', meia: false, en: 'Find the words.', pt: 'Encontre as palavras' + (t.serie === '5º' ? ' (também na diagonal).' : '.'),
-        html: () => `<div class="fx-caca">${tabela(false)}<div class="fx-lista">${usados.map((w) => `<span>${w.figura ? `<span class="e">${esc(w.figura)}</span>` : ''}${esc(w.en.toUpperCase())}</span>`).join('')}</div></div>`,
+        html: () => `<div class="fx-caca">${tabela(false)}<div class="fx-lista">${usados.map((w) => `<span>${Imagens.tem(w) ? `<span class="e">${Imagens.html(w)}</span>` : ''}${esc(w.en.toUpperCase())}</span>`).join('')}</div></div>`,
         gab: tabela(true) });
     }
 
@@ -343,7 +344,7 @@
       const cartelas = Array.from({ length: qtdCart }, () => mtMisturar(t.palavras, rnd).slice(0, cel));
       for (let i = 0; i < cartelas.length; i += 4) {
         html += `<div class="fx-pag"><div class="fx-bingo">${cartelas.slice(i, i + 4).map((c, k) => `<div class="cart"><div class="t">🎱 BINGO · ${esc(t.titulo)} · nº ${i + k + 1}</div>
-          <div class="g" style="grid-template-columns:repeat(${lado}, 1fr)">${c.map((w) => `<div class="c">${w.figura ? `<span class="e">${esc(w.figura)}</span>` : ''}<span class="w">${esc(w.en)}</span></div>`).join('')}</div></div>`).join('')}</div></div>`;
+          <div class="g" style="grid-template-columns:repeat(${lado}, 1fr)">${c.map((w) => `<div class="c">${Imagens.tem(w) ? `<span class="e">${Imagens.html(w)}</span>` : ''}<span class="w">${esc(w.en)}</span></div>`).join('')}</div></div>`).join('')}</div></div>`;
       }
     }
     return html || null;
@@ -384,7 +385,7 @@
     if (!html) { avisar('Escolha um tema.', true); return; }
     $('impressao').innerHTML = html;
     document.body.classList.add('imprimindo');
-    setTimeout(() => { window.print(); document.body.classList.remove('imprimindo'); }, 120);
+    Imagens.garantir($('impressao')).then(() => setTimeout(() => { window.print(); document.body.classList.remove('imprimindo'); }, 120));
   }
 
   // ---------- Telão ----------
@@ -398,7 +399,7 @@
       g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + (ok ? 0.18 : 0.3));
     } catch (e) { /* sem som */ }
   }
-  function tlFig(p, classe) { return p.figura ? `<div class="${classe}">${esc(p.figura)}</div>` : `<div class="${classe} txt">${esc(p.pt)}</div>`; }
+  function tlFig(p, classe) { return Imagens.tem(p) ? `<div class="${classe}">${Imagens.html(p)}</div>` : `<div class="${classe} txt">${esc(p.pt)}</div>`; }
 
   async function tlAbrir(modo) {
     const t = mtTema();
@@ -430,7 +431,7 @@
     $('tl-tit').textContent = '🃏 ' + tl.tema.titulo;
     $('tl-info').textContent = (s.i + 1) + ' / ' + s.lista.length;
     $('tl-corpo').innerHTML = tlFig(p, 'tl-fig') +
-      `<div class="tl-palavra">${s.mostrar ? esc(p.en) : '?'}</div><div class="tl-pt">${s.mostrar && p.figura ? esc(p.pt) : ''}</div>
+      `<div class="tl-palavra">${s.mostrar ? esc(p.en) : '?'}</div><div class="tl-pt">${s.mostrar && Imagens.tem(p) ? esc(p.pt) : ''}</div>
       <div class="tl-linha"><button class="tl-bt" data-tl="ant" ${s.i ? '' : 'disabled'}>⬅</button>
         <button class="tl-bt laranja" data-tl="mostrar">${s.mostrar ? '🔊 Ouvir de novo' : '👀 Mostrar e ouvir'}</button>
         <button class="tl-bt" data-tl="devagar">🐢</button>
@@ -451,7 +452,7 @@
     $('tl-tit').textContent = '👂 Listen & Click · ' + t.titulo;
     $('tl-info').textContent = 'Round ' + (s.rodada + 1) + ' / ' + s.total + ' · ✅ ' + s.acertos;
     $('tl-corpo').innerHTML = `<div class="tl-linha"><button class="tl-bt laranja" data-tl="ouvir">🔊 Listen</button><button class="tl-bt" data-tl="devagar">🐢</button></div>
-      <div class="tl-grade">${ops.map((p, k) => `<button class="tl-op ${p.figura ? '' : 'txt'}" data-op="${k}">${esc(p.figura || p.pt)}</button>`).join('')}</div>
+      <div class="tl-grade">${ops.map((p, k) => `<button class="tl-op ${Imagens.tem(p) ? '' : 'txt'}" data-op="${k}">${mtFotoOuPt(p)}</button>`).join('')}</div>
       <div class="tl-palavra" id="tl-resp" style="font-size:3rem"></div>`;
     setTimeout(() => tlFalar(s.alvo.en), 400);
   }
@@ -515,7 +516,7 @@
     $('tl-corpo').innerHTML = (ultimo ? `${mostrarPalavra ? tlFig(ultimo, 'tl-fig') : '<div class="tl-fig">🔊</div>'}<div class="tl-palavra">${mostrarPalavra ? esc(ultimo.en) : ''}</div>` : '<div class="tl-fig">🎱</div><div class="tl-pt">Ready? Clique em Sortear.</div>') +
       `<div class="tl-linha"><button class="tl-bt laranja" data-tl="sortear" ${s.fila.length ? '' : 'disabled'}>🎱 Sortear</button>
         ${ultimo ? '<button class="tl-bt" data-tl="repetir">🔊 Repetir</button><button class="tl-bt" data-tl="devagar">🐢</button>' : ''}</div>
-      ${s.saiu.length > 1 ? `<div class="tl-hist">${s.saiu.slice(0, -1).reverse().map((p) => `<span title="${esc(p.en)}">${esc(p.figura || p.en)}${mostrarPalavra ? ' ' + esc(p.en) : ''}</span>`).join('')}</div>` : ''}`;
+      ${s.saiu.length > 1 ? `<div class="tl-hist">${s.saiu.slice(0, -1).reverse().map((p) => `<span title="${esc(p.en)}">${Imagens.tem(p) ? Imagens.html(p) : esc(p.en)}${mostrarPalavra && Imagens.tem(p) ? ' ' + esc(p.en) : ''}</span>`).join('')}</div>` : ''}`;
   }
 
   function tlClique(ev) {
